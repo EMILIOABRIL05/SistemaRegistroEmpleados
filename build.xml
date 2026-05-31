@@ -1,73 +1,120 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- You may freely edit this file. See commented blocks below for -->
-<!-- some examples of how to customize the build. -->
-<!-- (If you delete it and reopen the project it will be recreated.) -->
-<!-- By default, only the Clean and Build commands use this build script. -->
-<!-- Commands such as Run, Debug, and Test only use this build script if -->
-<!-- the Compile on Save feature is turned off for the project. -->
-<!-- You can turn off the Compile on Save (or Deploy on Save) setting -->
-<!-- in the project's Project Properties dialog box.-->
-<project name="SistemaEmpleados" default="default" basedir=".">
-    <description>Builds, tests, and runs the project SistemaEmpleados.</description>
-    <import file="nbproject/build-impl.xml"/>
-    <!--
+<!--
+    build.xml — Apache Ant
+    Sistema de Registro de Empleados — UTA
+    ============================================================
+    ESTRUCTURA ESPERADA:
+      SistemaEmpleados/
+        src/          → código fuente Java
+        lib/          → JARs externos (ver README)
+        build/        → clases compiladas (generado)
+        dist/         → JAR ejecutable   (generado)
+        sql/          → scripts SQL
+    ============================================================
+    USO EN NETBEANS:
+      1. Abrir el proyecto como "Java Project with Existing Sources"
+         o importar este build.xml desde File > Open Project.
+      2. Colocar todos los JARs en lib/ (ver sección de dependencias).
+      3. Run → Build Project  (o ant jar desde terminal).
+      4. Para ejecutar: ant run
+    ============================================================
+-->
+<project name="SistemaEmpleados" default="run" basedir=".">
 
-    There exist several targets which are by default empty and which can be 
-    used for execution of your tasks. These targets are usually executed 
-    before and after some main targets. They are: 
+    <!-- ── Propiedades ── -->
+    <property name="src.dir"     value="src"/>
+    <property name="build.dir"   value="build/classes"/>
+    <property name="dist.dir"    value="dist"/>
+    <property name="lib.dir"     value="lib"/>
+    <property name="jar.name"    value="SistemaEmpleados.jar"/>
+    <property name="main.class"  value="sistema.view.FrmLogin"/>
 
-      -pre-init:                 called before initialization of project properties
-      -post-init:                called after initialization of project properties
-      -pre-compile:              called before javac compilation
-      -post-compile:             called after javac compilation
-      -pre-compile-single:       called before javac compilation of single file
-      -post-compile-single:      called after javac compilation of single file
-      -pre-compile-test:         called before javac compilation of JUnit tests
-      -post-compile-test:        called after javac compilation of JUnit tests
-      -pre-compile-test-single:  called before javac compilation of single JUnit test
-      -post-compile-test-single: called after javac compilation of single JUunit test
-      -pre-jar:                  called before JAR building
-      -post-jar:                 called after JAR building
-      -post-clean:               called after cleaning build products
+    <!-- ── Classpath ── -->
+    <path id="classpath.libs">
+        <fileset dir="${lib.dir}">
+            <include name="**/*.jar"/>
+        </fileset>
+    </path>
 
-    (Targets beginning with '-' are not intended to be called on their own.)
+    <!-- ── Limpiar ── -->
+    <target name="clean" description="Elimina clases y distribución anteriores">
+        <delete dir="${build.dir}"/>
+        <delete dir="${dist.dir}"/>
+    </target>
 
-    Example of inserting an obfuscator after compilation could look like this:
+    <!-- ── Crear directorios ── -->
+    <target name="init" depends="clean">
+        <mkdir dir="${build.dir}"/>
+        <mkdir dir="${dist.dir}"/>
+    </target>
 
-        <target name="-post-compile">
-            <obfuscate>
-                <fileset dir="${build.classes.dir}"/>
-            </obfuscate>
-        </target>
+    <!-- ── Compilar ── -->
+    <target name="compile" depends="init" description="Compila el código fuente">
+        <javac srcdir="${src.dir}"
+               destdir="${build.dir}"
+               includeantruntime="false"
+               encoding="UTF-8"
+               source="11" target="11">
+            <classpath refid="classpath.libs"/>
+        </javac>
+        <!-- Copiar recursos (JRXML, imágenes, etc.) -->
+        <copy todir="${build.dir}">
+            <fileset dir="${src.dir}">
+                <exclude name="**/*.java"/>
+            </fileset>
+        </copy>
+    </target>
 
-    For list of available properties check the imported 
-    nbproject/build-impl.xml file. 
+    <!-- ── Empaquetar JAR ejecutable ── -->
+    <target name="jar" depends="compile" description="Genera JAR ejecutable en dist/">
+        <!-- Classpath embebido para el manifest -->
+        <pathconvert property="manifest.classpath" pathsep=" ">
+            <path refid="classpath.libs"/>
+            <mapper>
+                <chainedmapper>
+                    <flattenmapper/>
+                    <globmapper from="*" to="lib/*"/>
+                </chainedmapper>
+            </mapper>
+        </pathconvert>
 
+        <jar destfile="${dist.dir}/${jar.name}" basedir="${build.dir}">
+            <manifest>
+                <attribute name="Main-Class"  value="${main.class}"/>
+                <attribute name="Class-Path"  value="${manifest.classpath}"/>
+                <attribute name="Created-By"  value="Apache Ant — UTA"/>
+            </manifest>
+        </jar>
 
-    Another way to customize the build is by overriding existing main targets.
-    The targets of interest are: 
+        <!-- Copiar libs junto al JAR -->
+        <copy todir="${dist.dir}/lib">
+            <fileset dir="${lib.dir}"><include name="**/*.jar"/></fileset>
+        </copy>
 
-      -init-macrodef-javac:     defines macro for javac compilation
-      -init-macrodef-junit:     defines macro for junit execution
-      -init-macrodef-debug:     defines macro for class debugging
-      -init-macrodef-java:      defines macro for class execution
-      -do-jar:                  JAR building
-      run:                      execution of project 
-      -javadoc-build:           Javadoc generation
-      test-report:              JUnit report generation
+        <echo message="============================================"/>
+        <echo message=" JAR generado: ${dist.dir}/${jar.name}"/>
+        <echo message=" Ejecutar con: java -jar dist/${jar.name}"/>
+        <echo message="============================================"/>
+    </target>
 
-    An example of overriding the target for project execution could look like this:
+    <!-- ── Ejecutar ── -->
+    <target name="run" depends="jar" description="Compila y ejecuta la aplicación">
+        <java jar="${dist.dir}/${jar.name}" fork="true">
+            <classpath>
+                <pathelement location="${dist.dir}/${jar.name}"/>
+                <path refid="classpath.libs"/>
+            </classpath>
+        </java>
+    </target>
 
-        <target name="run" depends="SistemaEmpleados-impl.jar">
-            <exec dir="bin" executable="launcher.exe">
-                <arg file="${dist.jar}"/>
-            </exec>
-        </target>
+    <!-- ── Solo compilar sin jar (debug rápido) ── -->
+    <target name="run-dev" depends="compile" description="Ejecuta directamente desde clases compiladas">
+        <java classname="${main.class}" fork="true">
+            <classpath>
+                <pathelement location="${build.dir}"/>
+                <path refid="classpath.libs"/>
+            </classpath>
+        </java>
+    </target>
 
-    Notice that the overridden target depends on the jar target and not only on 
-    the compile target as the regular run target does. Again, for a list of available 
-    properties which you can use, check the target you are overriding in the
-    nbproject/build-impl.xml file. 
-
-    -->
 </project>

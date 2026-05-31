@@ -48,6 +48,8 @@ CREATE TABLE asistencias (
     estId INT NOT NULL,
     asiFecha DATE NOT NULL,
     asiHoraEntrada TIME,
+    asiHoraSalidaAlmuerzo TIME,
+    asiHoraRegresoAlmuerzo TIME,
     asiHoraSalida TIME,
     asiJornada ENUM('manana','tarde','completa') NOT NULL DEFAULT 'completa',
     asiMinutosAtraso INT NOT NULL DEFAULT 0,

@@ -13,23 +13,18 @@ Usuarios de prueba:
 ## 2. Librerias para NetBeans Ant
 Agregar en **Project Properties -> Libraries -> Add JAR/Folder**:
 - MySQL Connector/J: `mysql-connector-j-8.x.x.jar`.
-- JasperReports y dependencias: `jasperreports-x.x.x.jar`, `commons-beanutils`, `commons-collections`, `commons-digester`, `commons-logging`, `itext` o `openpdf`, `groovy`, `jfreechart` si tu version lo pide.
-- OpenCV Java: `opencv-4xx.jar`.
-- OpenCV nativo: `opencv_java4xx.dll`, por ejemplo en `C:\opencv\build\java\x64`.
-- Para LBPH: OpenCV debe estar compilado con `opencv_contrib` y exponer `org.opencv.face.LBPHFaceRecognizer`, o usar JavaCV presets de OpenCV con contrib.
+- No se necesita OpenCV.
+- No se necesita JasperReports para compilar esta version funcional.
+- Los reportes se generan como HTML desde Java puro en `reportes/generados`.
+- El reconocimiento facial queda como simulacion academica por comparacion de imagenes JPG/PNG con hash perceptual.
 
-Configurar DLL:
-- Opcion 1: copiar `opencv_java4xx.dll` a una carpeta incluida en `PATH`.
-- Opcion 2: en NetBeans, **Run -> VM Options**: `-Djava.library.path=C:\opencv\build\java\x64`.
-- La carga se hace con `System.loadLibrary(Core.NATIVE_LIBRARY_NAME);`.
-
-Archivos faciales:
-- Clasificador: `recursos/clasificadores/haarcascade_frontalface_alt.xml`.
+Archivos faciales simulados:
 - Muestras: `recursos/rostros/CEDULA/rostro_1.png`.
-- Modelo: `recursos/modelos/modelo_lbph.xml`.
+- Modelo: `recursos/modelos/modelo_hash.txt`.
 
-## 3. Reportes Jasper
-Los `.jrxml` base estan en `reportes/`.
+## 3. Reportes
+Los `.jrxml` base estan en `reportes/` por si deseas redisenarlos con JasperReports despues.
+La version funcional actual genera reportes HTML sin librerias externas.
 
 Parametros:
 - `cedula`: `java.lang.String`
@@ -49,19 +44,18 @@ Si prefieres el wizard:
 4. Probar con cedula `1800000001`, mes `5`, anio `2026` para tiempo completo.
 5. Probar con cedula `1800000006`, mes `5`, anio `2026` para tiempo parcial.
 
-## 4. Reconocimiento facial
+## 4. Reconocimiento facial sin OpenCV
 Arquitectura:
-1. Deteccion: Haar Cascade localiza rostro en camara.
-2. Registro: captura 20 a 30 muestras por empleado.
-3. Entrenamiento: LBPH entrena con carpetas `recursos/rostros/CEDULA`.
-4. Reconocimiento: predice `estId` y confianza.
-5. Autenticacion: acepta solo si `confianza <= 70.0`, busca usuario activo y abre menu segun rol.
+1. Registro: el administrador selecciona varias imagenes JPG/PNG del rostro del empleado.
+2. Entrenamiento: Java calcula un hash perceptual de cada imagen y guarda `modelo_hash.txt`.
+3. Reconocimiento: el usuario selecciona una imagen de prueba.
+4. Autenticacion: compara hashes, acepta solo si la distancia/confianza es menor o igual al umbral.
+5. Sesion: busca empleado y usuario activo, luego abre menu segun rol.
 
 Importante:
-- Deteccion facial no es autenticacion.
-- LBPH usa menor confianza como mejor coincidencia.
-- Si OpenCV no esta configurado, el login normal sigue funcionando.
-- Landmarks/Face Mesh quedan como mejora futura porque requieren modelos adicionales y complican la instalacion Ant.
+- Esta version no abre camara ni detecta rostro real.
+- Es una simulacion funcional, simple y defendible como alternativa sin OpenCV.
+- El login normal siempre funciona.
 
 ## 5. Pruebas manuales
 - Login admin: `1800000000/admin123`.

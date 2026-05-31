@@ -7,7 +7,7 @@ import javax.swing.JOptionPane;
 
 public class ConexionDB {
     private static final String HOST = "localhost";
-    private static final String PUERTO = "3306";
+    private static final String PUERTO = "3307";
     private static final String BASE = "sistema_empleados";
     private static final String USUARIO = "root";
     private static final String CONTRASENA = "";

@@ -3,82 +3,55 @@ package controlador;
 import dao.EmpleadoDAO;
 import dao.RostroDAO;
 import dao.UsuarioDAO;
+import java.awt.Desktop;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
+import java.util.Map;
+import javax.imageio.ImageIO;
+import javax.swing.ImageIcon;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import modelo.Empleado;
 import modelo.RostroEmpleado;
 import modelo.Usuario;
-import org.opencv.core.Mat;
-import org.opencv.core.MatOfInt;
-import org.opencv.core.MatOfRect;
-import org.opencv.core.Rect;
-import org.opencv.core.Size;
-import org.opencv.face.LBPHFaceRecognizer;
-import org.opencv.imgcodecs.Imgcodecs;
-import org.opencv.imgproc.Imgproc;
-import org.opencv.objdetect.CascadeClassifier;
-import org.opencv.videoio.VideoCapture;
-import util.OpenCVUtil;
 
 public class ReconocimientoFacialManager {
-    public static final double UMBRAL_CONFIANZA = 70.0;
-    public static final String RUTA_CLASIFICADOR = "recursos/clasificadores/haarcascade_frontalface_alt.xml";
+    public static final double UMBRAL_CONFIANZA = 30.0;
     public static final String RUTA_ROSTROS = "recursos/rostros";
-    public static final String RUTA_MODELO = "recursos/modelos/modelo_lbph.xml";
+    public static final String RUTA_MODELO = "recursos/modelos/modelo_hash.txt";
 
-    private VideoCapture camara;
-    private CascadeClassifier detector;
     private Empleado empleadoReconocido;
-    private double ultimaConfianza = 999.0;
+    private double ultimaConfianza = 100.0;
     private final EmpleadoDAO empleadoDAO = new EmpleadoDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final RostroDAO rostroDAO = new RostroDAO();
 
     public boolean inicializarOpenCV() {
-        if (!OpenCVUtil.cargarOpenCV()) {
-            JOptionPane.showMessageDialog(null, "Modulo de reconocimiento facial no configurado.");
-            return false;
-        }
-        detector = new CascadeClassifier(RUTA_CLASIFICADOR);
-        if (detector.empty()) {
-            JOptionPane.showMessageDialog(null, "No se encontro el clasificador Haar: " + RUTA_CLASIFICADOR);
-            return false;
-        }
         return true;
     }
 
     public boolean verificarDependencias() {
-        return inicializarOpenCV();
+        return true;
     }
 
     public boolean iniciarCamara() {
-        if (!inicializarOpenCV()) return false;
-        camara = new VideoCapture(0);
-        return camara.isOpened();
+        JOptionPane.showMessageDialog(null,
+                "Modo sin OpenCV: seleccione imagenes del rostro desde archivos JPG/PNG.");
+        return true;
     }
 
     public void detenerCamara() {
-        if (camara != null && camara.isOpened()) camara.release();
-    }
-
-    public Mat detectarRostro(Mat frame) {
-        Mat gris = new Mat();
-        Imgproc.cvtColor(frame, gris, Imgproc.COLOR_BGR2GRAY);
-        MatOfRect rostros = new MatOfRect();
-        detector.detectMultiScale(gris, rostros);
-        Rect[] encontrados = rostros.toArray();
-        if (encontrados.length == 0) return null;
-        return new Mat(gris, encontrados[0]);
-    }
-
-    public Mat preprocesarRostro(Mat rostro) {
-        Mat procesado = new Mat();
-        Imgproc.resize(rostro, procesado, new Size(160, 160));
-        Imgproc.equalizeHist(procesado, procesado);
-        return procesado;
     }
 
     public int capturarMuestras(String cedula, JLabel lblCamara, int cantidad) {
@@ -87,73 +60,64 @@ public class ReconocimientoFacialManager {
             JOptionPane.showMessageDialog(null, "Empleado no encontrado.");
             return 0;
         }
-        if (camara == null || !camara.isOpened()) {
-            JOptionPane.showMessageDialog(null, "Primero inicie la camara.");
-            return 0;
-        }
-        int capturadas = 0;
-        Mat frame = new Mat();
-        while (capturadas < cantidad) {
-            if (!camara.read(frame) || frame.empty()) continue;
-            OpenCVUtil.mostrarMatEnLabel(frame, lblCamara);
-            Mat rostro = detectarRostro(frame);
-            if (rostro != null) {
-                Mat procesado = preprocesarRostro(rostro);
-                capturadas++;
-                guardarImagenRostro(cedula, procesado, capturadas);
-                try {
-                    Thread.sleep(180);
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        }
-        rostroDAO.registrarRostro(empleado.getEstId(), RUTA_ROSTROS + "/" + cedula, RUTA_MODELO, capturadas);
-        return capturadas;
-    }
 
-    public boolean guardarImagenRostro(String cedula, Mat rostro, int numero) {
+        JFileChooser chooser = crearSelectorImagenes(true);
+        chooser.setDialogTitle("Seleccione varias fotos del rostro del empleado");
+        if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return 0;
+
         File carpeta = new File(RUTA_ROSTROS, cedula);
         if (!carpeta.exists()) carpeta.mkdirs();
-        File archivo = new File(carpeta, "rostro_" + numero + ".png");
-        return Imgcodecs.imwrite(archivo.getPath(), rostro);
+
+        int copiadas = 0;
+        File[] archivos = chooser.getSelectedFiles();
+        for (File origen : archivos) {
+            if (copiadas >= cantidad) break;
+            copiadas++;
+            File destino = new File(carpeta, "rostro_" + copiadas + extension(origen.getName()));
+            try {
+                Files.copy(origen.toPath(), destino.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                mostrarImagen(destino, lblCamara);
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(null, "No se pudo copiar imagen: " + ex.getMessage());
+            }
+        }
+
+        rostroDAO.registrarRostro(empleado.getEstId(), carpeta.getPath(), RUTA_MODELO, copiadas);
+        return copiadas;
     }
 
     public boolean entrenarModelo() {
-        if (!inicializarOpenCV()) return false;
-        List<Mat> imagenes = new ArrayList<>();
-        List<Integer> etiquetas = new ArrayList<>();
-        for (RostroEmpleado registro : rostroDAO.obtenerRostrosActivos()) {
-            File carpeta = new File(registro.getRosRutaCarpeta());
-            File[] archivos = carpeta.listFiles((dir, name) -> name.toLowerCase().endsWith(".png"));
-            if (archivos == null) continue;
-            for (File archivo : archivos) {
-                Mat img = Imgcodecs.imread(archivo.getPath(), Imgcodecs.IMREAD_GRAYSCALE);
-                if (!img.empty()) {
-                    imagenes.add(preprocesarRostro(img));
-                    etiquetas.add(registro.getEstId());
+        File carpetaModelo = new File("recursos/modelos");
+        if (!carpetaModelo.exists()) carpetaModelo.mkdirs();
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(RUTA_MODELO))) {
+            int registros = 0;
+            for (RostroEmpleado rostro : rostroDAO.obtenerRostrosActivos()) {
+                File carpeta = new File(rostro.getRosRutaCarpeta());
+                File[] imagenes = listarImagenes(carpeta);
+                if (imagenes == null) continue;
+                for (File imagen : imagenes) {
+                    String hash = calcularHashImagen(imagen);
+                    if (hash != null) {
+                        writer.write(rostro.getEstId() + ";" + hash);
+                        writer.newLine();
+                        registros++;
+                    }
                 }
             }
-        }
-        if (imagenes.isEmpty()) {
-            JOptionPane.showMessageDialog(null, "No hay muestras para entrenar.");
+            if (registros == 0) {
+                JOptionPane.showMessageDialog(null, "No hay muestras para entrenar.");
+                return false;
+            }
+            return true;
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(null, "No se pudo entrenar el modelo: " + ex.getMessage());
             return false;
         }
-        int[] labels = new int[etiquetas.size()];
-        for (int i = 0; i < etiquetas.size(); i++) labels[i] = etiquetas.get(i);
-        LBPHFaceRecognizer reconocedor = LBPHFaceRecognizer.create();
-        reconocedor.train(imagenes, new MatOfInt(labels));
-        new File("recursos/modelos").mkdirs();
-        reconocedor.save(RUTA_MODELO);
-        return true;
     }
 
-    public LBPHFaceRecognizer cargarModelo() {
-        if (!existeModeloEntrenado()) return null;
-        LBPHFaceRecognizer reconocedor = LBPHFaceRecognizer.create();
-        reconocedor.read(RUTA_MODELO);
-        return reconocedor;
+    public boolean cargarModelo() {
+        return existeModeloEntrenado();
     }
 
     public boolean existeModeloEntrenado() {
@@ -162,37 +126,27 @@ public class ReconocimientoFacialManager {
 
     public Empleado reconocerRostroDesdeCamara() {
         empleadoReconocido = null;
-        ultimaConfianza = 999.0;
-        if (!inicializarOpenCV()) return null;
+        ultimaConfianza = 100.0;
         if (!existeModeloEntrenado()) {
             JOptionPane.showMessageDialog(null, "Primero registre rostros y entrene el modelo.");
             return null;
         }
-        if (!iniciarCamara()) {
-            JOptionPane.showMessageDialog(null, "No se pudo abrir la camara.");
-            return null;
+
+        JFileChooser chooser = crearSelectorImagenes(false);
+        chooser.setDialogTitle("Seleccione una imagen para login facial simulado");
+        if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return null;
+
+        String hashConsulta = calcularHashImagen(chooser.getSelectedFile());
+        if (hashConsulta == null) return null;
+
+        ResultadoReconocimiento resultado = buscarCoincidencia(hashConsulta);
+        if (resultado != null && validarConfianza(resultado.confianza)) {
+            ultimaConfianza = resultado.confianza;
+            empleadoReconocido = empleadoDAO.buscarPorId(resultado.estId);
+            return empleadoReconocido;
         }
-        LBPHFaceRecognizer reconocedor = cargarModelo();
-        Mat frame = new Mat();
-        long inicio = System.currentTimeMillis();
-        try {
-            while (System.currentTimeMillis() - inicio < 7000) {
-                if (!camara.read(frame) || frame.empty()) continue;
-                Mat rostro = detectarRostro(frame);
-                if (rostro == null) continue;
-                Mat procesado = preprocesarRostro(rostro);
-                int[] etiqueta = new int[1];
-                double[] confianza = new double[1];
-                reconocedor.predict(procesado, etiqueta, confianza);
-                ultimaConfianza = confianza[0];
-                if (validarConfianza(ultimaConfianza)) {
-                    empleadoReconocido = empleadoDAO.buscarPorId(etiqueta[0]);
-                    return empleadoReconocido;
-                }
-            }
-        } finally {
-            detenerCamara();
-        }
+
+        if (resultado != null) ultimaConfianza = resultado.confianza;
         return null;
     }
 
@@ -217,5 +171,121 @@ public class ReconocimientoFacialManager {
 
     public boolean validarConfianza(double confianza) {
         return confianza <= UMBRAL_CONFIANZA;
+    }
+
+    public void abrirCarpetaRostros() {
+        try {
+            File carpeta = new File(RUTA_ROSTROS);
+            if (!carpeta.exists()) carpeta.mkdirs();
+            Desktop.getDesktop().open(carpeta);
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(null, "No se pudo abrir la carpeta: " + ex.getMessage());
+        }
+    }
+
+    private JFileChooser crearSelectorImagenes(boolean multiple) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setMultiSelectionEnabled(multiple);
+        chooser.setFileFilter(new FileNameExtensionFilter("Imagenes JPG y PNG", "jpg", "jpeg", "png"));
+        return chooser;
+    }
+
+    private File[] listarImagenes(File carpeta) {
+        if (carpeta == null || !carpeta.exists()) return null;
+        return carpeta.listFiles((dir, name) -> {
+            String n = name.toLowerCase();
+            return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png");
+        });
+    }
+
+    private String extension(String nombre) {
+        int punto = nombre.lastIndexOf('.');
+        return punto >= 0 ? nombre.substring(punto).toLowerCase() : ".png";
+    }
+
+    private void mostrarImagen(File archivo, JLabel label) {
+        try {
+            BufferedImage img = ImageIO.read(archivo);
+            if (img == null) return;
+            Image escalada = img.getScaledInstance(360, 260, Image.SCALE_SMOOTH);
+            label.setIcon(new ImageIcon(escalada));
+            label.setText("");
+        } catch (IOException ex) {
+            label.setText("Imagen registrada");
+        }
+    }
+
+    private String calcularHashImagen(File archivo) {
+        try {
+            BufferedImage original = ImageIO.read(archivo);
+            if (original == null) return null;
+            BufferedImage pequena = new BufferedImage(8, 8, BufferedImage.TYPE_BYTE_GRAY);
+            pequena.getGraphics().drawImage(original, 0, 0, 8, 8, null);
+
+            int[] valores = new int[64];
+            int suma = 0;
+            int i = 0;
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    int gris = pequena.getRaster().getSample(x, y, 0);
+                    valores[i++] = gris;
+                    suma += gris;
+                }
+            }
+
+            int promedio = suma / 64;
+            StringBuilder hash = new StringBuilder();
+            for (int valor : valores) hash.append(valor >= promedio ? '1' : '0');
+            return hash.toString();
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(null, "No se pudo leer imagen: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private ResultadoReconocimiento buscarCoincidencia(String hashConsulta) {
+        Map<Integer, Double> mejores = new HashMap<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(RUTA_MODELO))) {
+            String linea;
+            while ((linea = reader.readLine()) != null) {
+                String[] partes = linea.split(";");
+                if (partes.length != 2) continue;
+                int estId = Integer.parseInt(partes[0]);
+                double confianza = distanciaPorcentual(hashConsulta, partes[1]);
+                if (!mejores.containsKey(estId) || confianza < mejores.get(estId)) {
+                    mejores.put(estId, confianza);
+                }
+            }
+        } catch (IOException | NumberFormatException ex) {
+            JOptionPane.showMessageDialog(null, "No se pudo leer el modelo: " + ex.getMessage());
+            return null;
+        }
+
+        ResultadoReconocimiento mejor = null;
+        for (Map.Entry<Integer, Double> item : mejores.entrySet()) {
+            if (mejor == null || item.getValue() < mejor.confianza) {
+                mejor = new ResultadoReconocimiento(item.getKey(), item.getValue());
+            }
+        }
+        return mejor;
+    }
+
+    private double distanciaPorcentual(String a, String b) {
+        int distancia = 0;
+        int limite = Math.min(a.length(), b.length());
+        for (int i = 0; i < limite; i++) {
+            if (a.charAt(i) != b.charAt(i)) distancia++;
+        }
+        return (distancia * 100.0) / 64.0;
+    }
+
+    private static class ResultadoReconocimiento {
+        private final int estId;
+        private final double confianza;
+
+        private ResultadoReconocimiento(int estId, double confianza) {
+            this.estId = estId;
+            this.confianza = confianza;
+        }
     }
 }

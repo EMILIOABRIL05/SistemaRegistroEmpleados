@@ -1,17 +1,21 @@
+# Compilados y salidas de NetBeans/Java
 /build/
 /dist/
-/nbproject/private/
 *.class
-*.jar
-*.war
-*.ear
-
-# NetBeans
-/nbproject/private/
-O
-# OpenCV / modelos generados
-/recursos/rostros/
-/recursos/modelos/*.xml
-
-# Logs
 *.log
+
+# Configuracion local de NetBeans y Visual Studio
+/nbproject/private/
+/.vs/
+
+# Reportes generados por la aplicacion
+/reportes/generados/
+
+# Datos biometricos/generados localmente
+# Se suben las carpetas con .gitkeep, pero no el contenido privado.
+/recursos/rostros/*
+!/recursos/rostros/.gitkeep
+/recursos/modelos/*
+!/recursos/modelos/.gitkeep
+/recursos/usuarios/*
+!/recursos/usuarios/.gitkeep

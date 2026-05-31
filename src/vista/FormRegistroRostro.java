@@ -37,9 +37,9 @@ public class FormRegistroRostro extends JFrame {
         txtCedula = new JTextField(12);
         btnBuscarEmpleado = new JButton("Buscar");
         lblNombreEmpleado = new JLabel("Empleado no seleccionado");
-        lblCamara = new JLabel("Camara", JLabel.CENTER);
-        btnIniciarCamara = new JButton("Iniciar camara");
-        btnCapturarMuestras = new JButton("Capturar muestras");
+        lblCamara = new JLabel("Vista previa de imagen", JLabel.CENTER);
+        btnIniciarCamara = new JButton("Explicar modo");
+        btnCapturarMuestras = new JButton("Seleccionar muestras");
         btnEntrenarModelo = new JButton("Entrenar modelo");
         btnDetenerCamara = new JButton("Detener camara");
         btnVolver = new JButton("Volver");
@@ -57,7 +57,7 @@ public class FormRegistroRostro extends JFrame {
         btnIniciarCamara.addActionListener(e -> iniciarCamara());
         btnCapturarMuestras.addActionListener(e -> capturarMuestras());
         btnEntrenarModelo.addActionListener(e -> entrenarModelo());
-        btnDetenerCamara.addActionListener(e -> { manager.detenerCamara(); lblEstado.setText("Camara detenida"); });
+        btnDetenerCamara.addActionListener(e -> { manager.detenerCamara(); lblEstado.setText("Modulo detenido"); });
         btnVolver.addActionListener(e -> { manager.detenerCamara(); dispose(); });
     }
 
@@ -67,8 +67,8 @@ public class FormRegistroRostro extends JFrame {
     }
 
     private void iniciarCamara() {
-        boolean ok = manager.iniciarCamara();
-        lblEstado.setText(ok ? "Camara iniciada" : "Modulo de reconocimiento facial no configurado");
+        manager.iniciarCamara();
+        lblEstado.setText("Modo por seleccion de imagenes activo");
     }
 
     private void capturarMuestras() {
@@ -81,6 +81,6 @@ public class FormRegistroRostro extends JFrame {
     private void entrenarModelo() {
         boolean ok = manager.entrenarModelo();
         lblEstado.setText(ok ? "Modelo entrenado" : "No se pudo entrenar el modelo");
-        JOptionPane.showMessageDialog(this, ok ? "Modelo LBPH entrenado." : "Revise muestras y OpenCV contrib.");
+        JOptionPane.showMessageDialog(this, ok ? "Modelo de comparacion entrenado." : "Revise las muestras seleccionadas.");
     }
 }
